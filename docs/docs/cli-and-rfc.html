@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CLI &amp; RFC Compliance | stutter.js Docs</title>
+  <meta name="description" content="Command-line flags, JSON config file format, systemd deployment example, RFC compliance matrix, and error codes." />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../index.html" aria-label="stutter.js home">
+        <img src="../assets/logo-light.svg" alt="stutter.js" width="132" height="38" />
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="./index.html">Docs</a>
+        <a class="hide-xs" href="./protocol-codec.html">Protocol</a>
+        <a class="active hide-xs" href="./cli-and-rfc.html">CLI</a>
+        <a href="https://github.com/duhruh/stutter.js">GitHub</a>
+        <button class="mobile-menu-btn" id="sidebar-toggle" type="button" aria-expanded="false" aria-controls="docs-sidebar">Docs menu</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation">
+      <div class="sidebar-group">
+        <p class="sidebar-heading">Guide</p>
+        <ul class="sidebar-nav">
+          <li><a href="./index.html">Getting Started</a></li>
+          <li><a href="./stun-server.html">STUN Server</a></li>
+          <li><a href="./turn-server.html">TURN Server</a></li>
+          <li><a href="./authentication.html">Authentication &amp; TLS</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group">
+        <p class="sidebar-heading">Reference</p>
+        <ul class="sidebar-nav">
+          <li><a href="./protocol-codec.html">Protocol Codec</a></li>
+          <li><a class="active" href="./cli-and-rfc.html">CLI &amp; RFC Compliance</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="docs-main">
+      <p class="breadcrumb">Docs / CLI &amp; RFC Compliance</p>
+      <h1>CLI &amp; RFC Compliance</h1>
+      <p class="lead">
+        Run stutter.js directly from the command line with flags or a JSON config file, and review the supported RFC specifications and error codes.
+      </p>
+
+      <div class="page-toc-inline">
+        <strong>On this page</strong>
+        <ul>
+          <li><a href="#cli-examples">CLI examples</a></li>
+          <li><a href="#cli-flags">Flags reference</a></li>
+          <li><a href="#json-config">JSON config file</a></li>
+          <li><a href="#systemd">systemd unit example</a></li>
+          <li><a href="#rfcs">RFC compliance matrix</a></li>
+          <li><a href="#errors">STUN/TURN error codes</a></li>
+        </ul>
+      </div>
+
+      <h2 id="cli-examples">CLI examples</h2>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">bash</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="bash"># Unauthenticated STUN server on UDP and TCP 3478
+npx stutter --mode stun --port 3478
+
+# TURN relay with static users (repeat --user for multiple accounts)
+npx stutter --mode turn --port 3478 \
+  --realm example.org \
+  --user alice:secret1 \
+  --user bob:secret2 \
+  --external-ip 203.0.113.10
+
+# TURN relay with REST shared secret and TLS (port 5349)
+npx stutter --mode turn \
+  --realm example.org \
+  --auth-secret "$TURN_SECRET" \
+  --external-ip 203.0.113.10 \
+  --min-port 50000 --max-port 55000 \
+  --tls-cert /etc/ssl/certs/fullchain.pem \
+  --tls-key /etc/ssl/private/privkey.pem \
+  --fingerprint
+
+# Load options from a JSON file
+npx stutter --config ./stutter.json</code></pre>
+      </div>
+
+      <h2 id="cli-flags">Flags reference</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Flag</th>
+              <th>Default</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>--mode &lt;stun|turn&gt;</code></td>
+              <td><code>stun</code></td>
+              <td>Run as a STUN server or full TURN relay server.</td>
+            </tr>
+            <tr>
+              <td><code>--host &lt;ip&gt;</code></td>
+              <td><code>0.0.0.0</code></td>
+              <td>Bind IP address for client UDP/TCP listeners.</td>
+            </tr>
+            <tr>
+              <td><code>--port &lt;num&gt;</code></td>
+              <td><code>3478</code></td>
+              <td>Listen port for UDP and TCP.</td>
+            </tr>
+            <tr>
+              <td><code>--realm &lt;str&gt;</code></td>
+              <td><code>stutter.js</code></td>
+              <td>Authentication realm for long-term credentials.</td>
+            </tr>
+            <tr>
+              <td><code>--user &lt;user:pass&gt;</code></td>
+              <td>none</td>
+              <td>Static credential pair. Repeatable for multiple users.</td>
+            </tr>
+            <tr>
+              <td><code>--auth-secret &lt;secret&gt;</code></td>
+              <td>none</td>
+              <td>TURN REST API shared secret (<code>use-auth-secret</code> format).</td>
+            </tr>
+            <tr>
+              <td><code>--auth &lt;mode&gt;</code></td>
+              <td>auto</td>
+              <td>Force <code>none</code>, <code>short-term</code>, or <code>long-term</code>. Defaults to <code>long-term</code> in TURN mode or when credentials are provided, otherwise <code>none</code>.</td>
+            </tr>
+            <tr>
+              <td><code>--relay-ip &lt;ip&gt;</code></td>
+              <td><code>host</code></td>
+              <td>Local IPv4 bind address for TURN relay UDP sockets.</td>
+            </tr>
+            <tr>
+              <td><code>--external-ip &lt;ip&gt;</code></td>
+              <td>none</td>
+              <td>Public IPv4 address advertised in <code>XOR-RELAYED-ADDRESS</code>.</td>
+            </tr>
+            <tr>
+              <td><code>--min-port &lt;num&gt;</code></td>
+              <td><code>49152</code></td>
+              <td>Lowest UDP port for TURN relay sockets.</td>
+            </tr>
+            <tr>
+              <td><code>--max-port &lt;num&gt;</code></td>
+              <td><code>65535</code></td>
+              <td>Highest UDP port for TURN relay sockets.</td>
+            </tr>
+            <tr>
+              <td><code>--tls-cert &lt;path&gt;</code></td>
+              <td>none</td>
+              <td>Path to PEM TLS certificate (must be paired with <code>--tls-key</code>).</td>
+            </tr>
+            <tr>
+              <td><code>--tls-key &lt;path&gt;</code></td>
+              <td>none</td>
+              <td>Path to PEM TLS private key.</td>
+            </tr>
+            <tr>
+              <td><code>--tls-port &lt;num&gt;</code></td>
+              <td><code>5349</code></td>
+              <td>Listen port for STUNS/TURNS over TLS.</td>
+            </tr>
+            <tr>
+              <td><code>--fingerprint</code></td>
+              <td><code>false</code></td>
+              <td>Include CRC-32 <code>FINGERPRINT</code> attribute in responses.</td>
+            </tr>
+            <tr>
+              <td><code>--no-software</code></td>
+              <td>omitted</td>
+              <td>Disable sending the <code>SOFTWARE</code> attribute in responses.</td>
+            </tr>
+            <tr>
+              <td><code>--config &lt;path&gt;</code></td>
+              <td>none</td>
+              <td>Load configuration options from a JSON file.</td>
+            </tr>
+            <tr>
+              <td><code>-v, --version</code></td>
+              <td></td>
+              <td>Print installed version and exit.</td>
+            </tr>
+            <tr>
+              <td><code>-h, --help</code></td>
+              <td></td>
+              <td>Print CLI usage help and exit.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="json-config">JSON config file</h2>
+      <p>The JSON file accepts camelCase equivalents of the CLI flags. Flags passed explicitly on the command line override values from the file (and <code>--user</code> merges into <code>users</code>).</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">json</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="json">{
+  "mode": "turn",
+  "host": "0.0.0.0",
+  "port": 3478,
+  "realm": "turn.example.org",
+  "authMode": "long-term",
+  "authSecret": "replace-with-random-secret",
+  "users": {
+    "alice": "optional-static-password"
+  },
+  "relayIp": "10.0.1.5",
+  "externalIp": "203.0.113.10",
+  "minPort": 50000,
+  "maxPort": 55000,
+  "tlsCert": "/etc/ssl/certs/fullchain.pem",
+  "tlsKey": "/etc/ssl/private/privkey.pem",
+  "tlsPort": 5349,
+  "fingerprint": true,
+  "software": false
+}</code></pre>
+      </div>
+
+      <div class="callout">
+        <span class="callout-title">Note on --mode with --config</span>
+        <p>In the current CLI, <code>mode</code> initializes to <code>'stun'</code> before reading the config file. When starting a TURN server from JSON, pass <code>--mode turn</code> on the command line as well: <code>stutter --mode turn --config ./stutter.json</code>.</p>
+      </div>
+
+      <h2 id="systemd">systemd service example</h2>
+      <p>For a simple single-host Linux deployment, install stutter globally (<code>npm install -g stutter</code>) and manage it with systemd:</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ini</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code>[Unit]
+Description=stutter.js TURN server
+After=network.target
+
+[Service]
+Type=simple
+User=stutter
+ExecStart=/usr/bin/stutter --mode turn --config /etc/stutter/config.json
+Restart=on-failure
+RestartSec=3
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+      </div>
+
+      <h2 id="rfcs">RFC compliance matrix</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Specification</th>
+              <th>Scope</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>RFC 8489</strong> (STUN)</td>
+              <td>Message header and bit interleaving, <code>XOR-MAPPED-ADDRESS</code> (IPv4/IPv6), <code>MESSAGE-INTEGRITY</code> (HMAC-SHA1), <code>MESSAGE-INTEGRITY-SHA256</code> (incl. truncation), <code>FINGERPRINT</code>, <code>USERNAME</code>, <code>REALM</code>, <code>NONCE</code>, <code>USERHASH</code>, <code>PASSWORD-ALGORITHM(S)</code> and <code>obMatJos2</code> bid-down protection cookie, <code>ERROR-CODE</code>, <code>UNKNOWN-ATTRIBUTES</code>, <code>ALTERNATE-SERVER</code>, <code>SOFTWARE</code>, UDP retransmission cache, TCP/TLS framing, short-term and long-term auth.</td>
+              <td>Supported</td>
+            </tr>
+            <tr>
+              <td><strong>RFC 5389</strong> (Legacy STUN)</td>
+              <td>Backwards-compatible MD5 + HMAC-SHA1 long-term credentials, optional <code>MAPPED-ADDRESS</code>, SASLprep.</td>
+              <td>Supported</td>
+            </tr>
+            <tr>
+              <td><strong>RFC 8656</strong> (TURN)</td>
+              <td><code>Allocate</code>, <code>Refresh</code> (update and delete), <code>CreatePermission</code> (IP-only, atomic validation), <code>Send</code> / <code>Data</code> indications, <code>ChannelBind</code> (<code>0x4000..0x4FFF</code> bijection), <code>ChannelData</code> (UDP and 4-byte-padded TCP/TLS), <code>EVEN-PORT</code> (R=0 and R=1), <code>RESERVATION-TOKEN</code>, real OS UDP relay sockets, quotas (<code>486</code>), capacity errors (<code>508</code>), TCP disconnect cleanup, loopback/CIDR peer filtering (<code>403</code>).</td>
+              <td>Supported</td>
+            </tr>
+            <tr>
+              <td><strong>RFC 5766</strong> (Legacy TURN)</td>
+              <td>Optional <code>rfc5766ChannelRange: true</code> (<code>0x4000..0x7FFE</code>).</td>
+              <td>Supported</td>
+            </tr>
+            <tr>
+              <td><strong>RFC 6156</strong> (TURN IPv6)</td>
+              <td><code>REQUESTED-ADDRESS-FAMILY</code> (IPv4/IPv6), <code>440 Address Family Not Supported</code>, <code>443 Peer Address Family Mismatch</code>.</td>
+              <td>Supported</td>
+            </tr>
+            <tr>
+              <td><strong>RFC 5769</strong></td>
+              <td>Official STUN test vectors §2.1, §2.2, §2.3, §2.4 (byte-for-byte verified in test suite).</td>
+              <td>Verified</td>
+            </tr>
+            <tr>
+              <td><strong>RFC 8265 / RFC 4013</strong></td>
+              <td>OpaqueString / SASLprep normalization for username, realm, and password.</td>
+              <td>Supported</td>
+            </tr>
+            <tr>
+              <td><strong>draft-uberti-behave-turn-rest-00</strong></td>
+              <td><code>createRestCredentialProvider(secret)</code> (<code>use-auth-secret</code> time-limited HMAC-SHA1 credentials).</td>
+              <td>Supported</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="errors">STUN / TURN error codes</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Enum member</th>
+              <th>Reason phrase</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><code>300</code></td><td><code>TRY_ALTERNATE</code></td><td>Try Alternate</td></tr>
+            <tr><td><code>400</code></td><td><code>BAD_REQUEST</code></td><td>Bad Request</td></tr>
+            <tr><td><code>401</code></td><td><code>UNAUTHORIZED</code></td><td>Unauthorized</td></tr>
+            <tr><td><code>403</code></td><td><code>FORBIDDEN</code></td><td>Forbidden</td></tr>
+            <tr><td><code>420</code></td><td><code>UNKNOWN_ATTRIBUTE</code></td><td>Unknown Attribute</td></tr>
+            <tr><td><code>437</code></td><td><code>ALLOCATION_MISMATCH</code></td><td>Allocation Mismatch</td></tr>
+            <tr><td><code>438</code></td><td><code>STALE_NONCE</code></td><td>Stale Nonce</td></tr>
+            <tr><td><code>440</code></td><td><code>ADDRESS_FAMILY_NOT_SUPPORTED</code></td><td>Address Family Not Supported</td></tr>
+            <tr><td><code>441</code></td><td><code>WRONG_CREDENTIALS</code></td><td>Wrong Credentials</td></tr>
+            <tr><td><code>442</code></td><td><code>UNSUPPORTED_TRANSPORT_PROTOCOL</code></td><td>Unsupported Transport Protocol</td></tr>
+            <tr><td><code>443</code></td><td><code>PEER_ADDRESS_FAMILY_MISMATCH</code></td><td>Peer Address Family Mismatch</td></tr>
+            <tr><td><code>486</code></td><td><code>ALLOCATION_QUOTA_REACHED</code></td><td>Allocation Quota Reached</td></tr>
+            <tr><td><code>500</code></td><td><code>SERVER_ERROR</code></td><td>Server Error</td></tr>
+            <tr><td><code>508</code></td><td><code>INSUFFICIENT_CAPACITY</code></td><td>Insufficient Capacity</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <nav class="docs-pager" aria-label="Pagination">
+        <a class="pager-link prev" href="./protocol-codec.html">
+          <span class="pager-label">Previous</span>
+          <span class="pager-title">&larr; Protocol Codec</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>

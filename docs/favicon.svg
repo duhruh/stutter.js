@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="stutter.js favicon">
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14" fill="#ffffff" stroke="#e2e8f0" stroke-width="3"/>
+  <g transform="translate(6 6) scale(0.8125)">
+    <rect x="29" y="23" width="6" height="31" rx="3" fill="#334155"/>
+    <path d="M15 47 V25 A17 17 0 0 1 49 25 V44" fill="none" stroke="#16a34a" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M43.5 39.5 L49 45.5 L54.5 39.5" fill="none" stroke="#16a34a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="15" cy="49" r="4.5" fill="#0284c7"/>
+  </g>
+</svg>

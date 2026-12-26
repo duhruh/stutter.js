@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TURN Server | stutter.js Docs</title>
+  <meta name="description" content="How TurnServer handles allocations, permissions, ChannelData, IPv6, NAT deployments, and peer filtering." />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../index.html" aria-label="stutter.js home">
+        <img src="../assets/logo-light.svg" alt="stutter.js" width="132" height="38" />
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a class="active" href="./index.html">Docs</a>
+        <a class="hide-xs" href="./protocol-codec.html">Protocol</a>
+        <a class="hide-xs" href="./cli-and-rfc.html">CLI</a>
+        <a href="https://github.com/duhruh/stutter.js">GitHub</a>
+        <button class="mobile-menu-btn" id="sidebar-toggle" type="button" aria-expanded="false" aria-controls="docs-sidebar">Docs menu</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation">
+      <div class="sidebar-group">
+        <p class="sidebar-heading">Guide</p>
+        <ul class="sidebar-nav">
+          <li><a href="./index.html">Getting Started</a></li>
+          <li><a href="./stun-server.html">STUN Server</a></li>
+          <li><a class="active" href="./turn-server.html">TURN Server</a></li>
+          <li><a href="./authentication.html">Authentication &amp; TLS</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group">
+        <p class="sidebar-heading">Reference</p>
+        <ul class="sidebar-nav">
+          <li><a href="./protocol-codec.html">Protocol Codec</a></li>
+          <li><a href="./cli-and-rfc.html">CLI &amp; RFC Compliance</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="docs-main">
+      <p class="breadcrumb">Docs / TURN Server</p>
+      <h1>TURN Server</h1>
+      <p class="lead">
+        <code>TurnServer</code> implements RFC 8656 (with optional RFC 5766 channel range compatibility and RFC 6156 IPv6 allocations) over UDP, TCP, and TLS. It manages real OS UDP relay sockets, permissions, channel bindings, port reservations, quotas, and peer filtering.
+      </p>
+
+      <div class="page-toc-inline">
+        <strong>On this page</strong>
+        <ul>
+          <li><a href="#lifecycle">TURN lifecycle</a></li>
+          <li><a href="#options">TurnServerOptions</a></li>
+          <li><a href="#nat-setup">Hosting behind NAT</a></li>
+          <li><a href="#ipv6">IPv6 allocations</a></li>
+          <li><a href="#security">Peer filtering and quotas</a></li>
+          <li><a href="#events">Events and inspection</a></li>
+        </ul>
+      </div>
+
+      <h2 id="lifecycle">How the TURN lifecycle works</h2>
+      <p>Understanding these steps makes debugging WebRTC relays much easier:</p>
+      <ol>
+        <li><strong>Allocate</strong>: An authenticated client sends an <code>Allocate</code> request with <code>REQUESTED-TRANSPORT: UDP (17)</code>. The server binds a dedicated UDP relay socket from <code>minPort..maxPort</code> and returns its address in <code>XOR-RELAYED-ADDRESS</code> plus the client's reflexive address in <code>XOR-MAPPED-ADDRESS</code>.</li>
+        <li><strong>Refresh</strong>: Clients extend their allocation before <code>defaultLifetime</code> (600 seconds) expires. Sending <code>LIFETIME: 0</code> deletes the allocation immediately and releases the relay socket.</li>
+        <li><strong>CreatePermission</strong>: Before a peer can send data back through the relay, the client installs a permission for that peer's IP address (permissions are IP-only per RFC 8656 §9 and last 300 seconds). Packets from peers without a permission are silently dropped.</li>
+        <li><strong>Send / Data indications</strong>: Clients can wrap payloads in STUN <code>Send</code> indications; packets returning from peers without a bound channel arrive wrapped in <code>Data</code> indications.</li>
+        <li><strong>ChannelBind / ChannelData</strong>: For lower overhead during media calls, clients bind a channel number (<code>0x4000..0x4FFF</code> under RFC 8656, or <code>0x4000..0x7FFE</code> with <code>rfc5766ChannelRange: true</code>) to a specific <code>IP:port</code> peer. Channel bindings are strictly bidirectional 1-to-1 and also refresh the peer's IP permission. Over TCP and TLS, <code>ChannelData</code> messages are automatically padded to 4-byte boundaries.</li>
+      </ol>
+
+      <p>Additional RFC 8656 features supported out of the box:</p>
+      <ul>
+        <li><strong><code>EVEN-PORT</code> and <code>RESERVATION-TOKEN</code></strong>: Clients can request an even relay port with <code>R=1</code> to reserve the next odd port for RTCP, then claim it on a subsequent <code>Allocate</code> request within <code>reservationLifetime</code> (30 seconds).</li>
+        <li><strong>TCP/TLS disconnect cleanup</strong>: Per RFC 8656 §7.1, when a TCP or TLS client closes its control connection, its allocation is immediately deleted and its relay socket is closed.</li>
+        <li><strong>Error codes</strong>: Enforces <code>400</code>, <code>401</code>, <code>403</code>, <code>420</code>, <code>437</code>, <code>438</code>, <code>440</code>, <code>442</code>, <code>443</code>, <code>486</code>, and <code>508</code>.</li>
+      </ul>
+
+      <h2 id="options">TurnServerOptions</h2>
+      <p><code>TurnServerOptions</code> accepts all of <a href="./stun-server.html#options"><code>StunServerOptions</code></a> plus the relay options below. Note that <code>auth</code> defaults to <code>{ mode: 'long-term', realm: 'stutter.js' }</code> on <code>TurnServer</code>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Option</th>
+              <th>Type</th>
+              <th>Default</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>relayIp</code></td>
+              <td><code>string</code></td>
+              <td><code>host</code> (or <code>'0.0.0.0'</code>)</td>
+              <td>Local IPv4 address on which relay UDP sockets are bound.</td>
+            </tr>
+            <tr>
+              <td><code>relayIpv6</code></td>
+              <td><code>string</code></td>
+              <td><code>ipv6Host</code> if <code>ipv6</code></td>
+              <td>Local IPv6 address for IPv6 relay sockets. Setting this enables IPv6 allocations (RFC 6156).</td>
+            </tr>
+            <tr>
+              <td><code>externalIp</code></td>
+              <td><code>string</code></td>
+              <td><code>undefined</code></td>
+              <td>Public IPv4 address advertised in <code>XOR-RELAYED-ADDRESS</code> when running behind 1:1 NAT (for example AWS EC2 or GCP).</td>
+            </tr>
+            <tr>
+              <td><code>externalIpv6</code></td>
+              <td><code>string</code></td>
+              <td><code>undefined</code></td>
+              <td>Public IPv6 address advertised in <code>XOR-RELAYED-ADDRESS</code>.</td>
+            </tr>
+            <tr>
+              <td><code>minPort</code></td>
+              <td><code>number</code></td>
+              <td><code>49152</code></td>
+              <td>Lowest UDP port assigned to relay sockets.</td>
+            </tr>
+            <tr>
+              <td><code>maxPort</code></td>
+              <td><code>number</code></td>
+              <td><code>65535</code></td>
+              <td>Highest UDP port assigned to relay sockets.</td>
+            </tr>
+            <tr>
+              <td><code>defaultLifetime</code></td>
+              <td><code>number</code></td>
+              <td><code>600</code></td>
+              <td>Default allocation lifetime in seconds when client omits <code>LIFETIME</code>.</td>
+            </tr>
+            <tr>
+              <td><code>maxLifetime</code></td>
+              <td><code>number</code></td>
+              <td><code>3600</code></td>
+              <td>Maximum allowed allocation lifetime in seconds. Client requests above this are clamped.</td>
+            </tr>
+            <tr>
+              <td><code>permissionLifetime</code></td>
+              <td><code>number</code></td>
+              <td><code>300</code></td>
+              <td>Peer IP permission TTL in seconds.</td>
+            </tr>
+            <tr>
+              <td><code>channelLifetime</code></td>
+              <td><code>number</code></td>
+              <td><code>600</code></td>
+              <td><code>ChannelBind</code> TTL in seconds.</td>
+            </tr>
+            <tr>
+              <td><code>reservationLifetime</code></td>
+              <td><code>number</code></td>
+              <td><code>30</code></td>
+              <td>TTL in seconds for <code>EVEN-PORT</code> (<code>R=1</code>) reservation tokens.</td>
+            </tr>
+            <tr>
+              <td><code>maxAllocations</code></td>
+              <td><code>number</code></td>
+              <td><code>1000</code></td>
+              <td>Global cap on concurrent allocations. New requests fail with <code>486</code> when reached.</td>
+            </tr>
+            <tr>
+              <td><code>maxAllocationsPerUser</code></td>
+              <td><code>number</code></td>
+              <td><code>100</code></td>
+              <td>Per-username cap on concurrent allocations.</td>
+            </tr>
+            <tr>
+              <td><code>rfc5766ChannelRange</code></td>
+              <td><code>boolean</code></td>
+              <td><code>false</code></td>
+              <td>Allow legacy channel numbers <code>0x4000..0x7FFE</code> instead of RFC 8656 <code>0x4000..0x4FFF</code>.</td>
+            </tr>
+            <tr>
+              <td><code>allowLoopbackPeers</code></td>
+              <td><code>boolean</code></td>
+              <td>auto</td>
+              <td>Allow or deny loopback peer IPs (<code>127.0.0.0/8</code>, <code>::1</code>). Defaults to <code>true</code> when <code>relayIp</code> is loopback, and <code>false</code> otherwise.</td>
+            </tr>
+            <tr>
+              <td><code>deniedPeerCidrs</code></td>
+              <td><code>string[]</code></td>
+              <td><code>[]</code></td>
+              <td>CIDR blocks rejected with <code>403 Forbidden</code> on permissions, channels, and sends.</td>
+            </tr>
+            <tr>
+              <td><code>peerFilter</code></td>
+              <td><code>function</code></td>
+              <td><code>undefined</code></td>
+              <td><code>(peerIp: string, allocation: Allocation) =&gt; boolean</code>. Return <code>false</code> to reject with <code>403 Forbidden</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="nat-setup">Hosting behind NAT</h2>
+      <p>Cloud VMs usually have a private interface IP (like <code>10.0.1.5</code>) mapped to a public IP (like <code>203.0.113.10</code>). Bind sockets to the private interface with <code>host</code> and <code>relayIp</code>, and tell clients the public IP with <code>externalIp</code>:</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">import { TurnServer, createRestCredentialProvider } from 'stutter';
+
+const turn = new TurnServer({
+  host: '0.0.0.0',
+  port: 3478,
+  relayIp: '10.0.1.5',
+  externalIp: '203.0.113.10',
+  minPort: 50000,
+  maxPort: 55000,
+  auth: {
+    mode: 'long-term',
+    realm: 'turn.example.org',
+    credentialLookup: createRestCredentialProvider(process.env.TURN_SECRET!),
+  },
+  deniedPeerCidrs: [
+    '10.0.0.0/8',
+    '172.16.0.0/12',
+    '192.168.0.0/16',
+    '169.254.0.0/16',
+    '100.64.0.0/10',
+  ],
+});
+
+await turn.listen();</code></pre>
+      </div>
+
+      <div class="callout warn">
+        <span class="callout-title">Firewall rules</span>
+        <p>Make sure UDP ports <code>minPort..maxPort</code> are forwarded 1:1 from your public IP to the server's private IP. If your cloud firewall blocks the relay range, <code>Allocate</code> will still succeed but media packets will never arrive.</p>
+      </div>
+
+      <h2 id="ipv6">IPv6 allocations (RFC 6156)</h2>
+      <p>Clients can request an IPv6 relay address using <code>REQUESTED-ADDRESS-FAMILY</code>. Enable IPv6 relays by setting <code>relayIpv6</code> (or <code>ipv6: true</code>). If IPv6 is not enabled, requests asking for IPv6 fail cleanly with <code>440 Address Family Not Supported</code>. Attempting to send IPv4 peer traffic through an IPv6 allocation (or vice versa) returns <code>443 Peer Address Family Mismatch</code>.</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">const turn = new TurnServer({
+  host: '0.0.0.0',
+  port: 3478,
+  ipv6: true,
+  ipv6Host: '::',
+  relayIp: '0.0.0.0',
+  relayIpv6: '::',
+  externalIp: '203.0.113.10',
+  externalIpv6: '2001:db8::10',
+  auth: {
+    mode: 'long-term',
+    realm: 'turn.example.org',
+    credentials: { alice: 'secret' },
+  },
+});</code></pre>
+      </div>
+
+      <h2 id="security">Peer filtering and quotas</h2>
+      <p>Because a TURN relay can send UDP traffic from your server's IP to arbitrary destinations, always block internal networks and cloud metadata endpoints (<code>169.254.0.0/16</code>). Use <code>peerFilter</code> when you need per-user or dynamic allowlists:</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">const blockedPeers = new Set(['198.51.100.77']);
+
+const turn = new TurnServer({
+  maxAllocations: 500,
+  maxAllocationsPerUser: 10,
+  allowLoopbackPeers: false,
+  deniedPeerCidrs: [
+    '10.0.0.0/8',
+    '172.16.0.0/12',
+    '192.168.0.0/16',
+    '169.254.0.0/16',
+    'fc00::/7',
+    'fe80::/10',
+  ],
+  peerFilter(peerIp, allocation) {
+    if (blockedPeers.has(peerIp)) return false;
+    // Example: restrict a specific user account to a known peer subnet
+    if (allocation.username === 'monitoring') {
+      return peerIp.startsWith('198.51.100.');
+    }
+    return true;
+  },
+  auth: {
+    mode: 'long-term',
+    realm: 'turn.example.org',
+    credentialLookup: createRestCredentialProvider(process.env.TURN_SECRET!),
+  },
+});</code></pre>
+      </div>
+
+      <h2 id="events">Events and inspection</h2>
+      <p>In addition to the events from <code>StunServer</code> (<code>listening</code>, <code>binding</code>, <code>indication</code>, <code>error</code>, <code>close</code>), <code>TurnServer</code> exposes <code>allocationCount</code> and two allocation lifecycle events:</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Event / Property</th>
+              <th>Signature</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>allocationCount</code></td>
+              <td><code>number</code></td>
+              <td>Current number of active allocations.</td>
+            </tr>
+            <tr>
+              <td><code>'allocation'</code></td>
+              <td><code>(allocation: Allocation)</code></td>
+              <td>Emitted when a new relay allocation is created.</td>
+            </tr>
+            <tr>
+              <td><code>'allocationDeleted'</code></td>
+              <td><code>(fiveTupleKey: string, reason: 'disconnect' | 'expired' | 'refresh')</code></td>
+              <td>Emitted when an allocation is removed by TCP/TLS disconnect, lifetime expiry, or <code>Refresh</code> with <code>LIFETIME: 0</code>.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">turn.on('allocation', (alloc) => {
+  console.log({
+    user: alloc.username,
+    transport: alloc.client.transport,
+    relay: alloc.relayedAddress,
+    expiresAt: new Date(alloc.expiresAt).toISOString(),
+    activeTotal: turn.allocationCount,
+  });
+});
+
+turn.on('allocationDeleted', (fiveTupleKey, reason) => {
+  console.log(`Allocation removed (${reason}): ${fiveTupleKey}`);
+});</code></pre>
+      </div>
+
+      <p>For advanced embedding or custom servers, stutter.js also exports <code>Allocation</code>, <code>AllocationManager</code>, <code>PortAllocator</code>, <code>InsufficientCapacityError</code>, <code>TransportManager</code>, and <code>TransactionCache</code>.</p>
+
+      <nav class="docs-pager" aria-label="Pagination">
+        <a class="pager-link prev" href="./stun-server.html">
+          <span class="pager-label">Previous</span>
+          <span class="pager-title">&larr; STUN Server</span>
+        </a>
+        <a class="pager-link next" href="./authentication.html">
+          <span class="pager-label">Next</span>
+          <span class="pager-title">Authentication &amp; TLS &rarr;</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>

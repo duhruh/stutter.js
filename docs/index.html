@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>stutter.js: STUN and TURN for Node.js</title>
+  <meta name="description" content="Zero-dependency, RFC 8489 STUN and RFC 8656 TURN server and wire codec for Node.js." />
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner marketing">
+      <a class="brand" href="./index.html" aria-label="stutter.js home">
+        <img src="./assets/logo-light.svg" alt="stutter.js" width="132" height="38" />
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="./docs/index.html">Docs</a>
+        <a class="hide-xs" href="./docs/protocol-codec.html">Protocol</a>
+        <a class="hide-xs" href="./docs/cli-and-rfc.html">CLI</a>
+        <a href="https://github.com/duhruh/stutter.js">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="container">
+      <section class="hero">
+        <div>
+          <p class="hero-eyebrow">v1.0.0 &middot; Node.js &gt;= 18 &middot; Zero dependencies</p>
+          <h1>STUN and TURN for Node.js.</h1>
+          <p class="hero-lead">
+            An RFC 8489 and RFC 8656 server and wire codec built entirely on Node.js standard modules. Run it as a standalone relay from the CLI, embed it in your app, or encode and decode packets directly.
+          </p>
+          <div class="hero-actions">
+            <a class="btn-primary" href="./docs/index.html">Read the docs</a>
+            <div class="install-box">
+              <span><span class="prompt">$</span> npm install stutter</span>
+              <button class="copy-inline-btn" type="button" data-copy-text="npm install stutter">Copy</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="code-tabs-card">
+          <div class="code-tabs-bar">
+            <div class="code-tabs" role="tablist" aria-label="Quick start examples">
+              <button class="code-tab" type="button" role="tab" aria-selected="true" aria-controls="panel-turn">TURN Server</button>
+              <button class="code-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-stun">STUN Server</button>
+              <button class="code-tab" type="button" role="tab" aria-selected="false" aria-controls="panel-cli">CLI</button>
+            </div>
+            <button class="code-copy-btn" id="hero-copy-btn" type="button">Copy</button>
+          </div>
+
+          <div id="panel-turn" class="code-tab-panel active" role="tabpanel">
+            <pre><code data-lang="ts">import { TurnServer, createRestCredentialProvider } from 'stutter';
+
+const turn = new TurnServer({
+  port: 3478,
+  externalIp: '203.0.113.10',
+  auth: {
+    mode: 'long-term',
+    realm: 'example.org',
+    credentialLookup: createRestCredentialProvider(process.env.TURN_SECRET!),
+  },
+  deniedPeerCidrs: ['10.0.0.0/8', '192.168.0.0/16'],
+});
+
+await turn.listen();</code></pre>
+          </div>
+
+          <div id="panel-stun" class="code-tab-panel" role="tabpanel">
+            <pre><code data-lang="ts">import { StunServer } from 'stutter';
+
+const stun = new StunServer({
+  host: '0.0.0.0',
+  port: 3478,
+  fingerprint: true,
+});
+
+const addresses = await stun.listen();
+console.log('STUN listening:', addresses);</code></pre>
+          </div>
+
+          <div id="panel-cli" class="code-tab-panel" role="tabpanel">
+            <pre><code data-lang="bash"># STUN server on UDP and TCP 3478
+npx stutter --mode stun --port 3478
+
+# TURN relay with REST shared secret and TLS
+npx stutter --mode turn \
+  --realm example.org \
+  --auth-secret "$TURN_SECRET" \
+  --external-ip 203.0.113.10 \
+  --tls-cert cert.pem --tls-key key.pem</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="flow-heading">
+        <div class="section-header">
+          <h2 id="flow-heading">How traffic flows</h2>
+          <p>Clients first ask STUN for their public address. When strict NATs block a direct peer connection, TURN opens a UDP relay socket and forwards packets over the barrier.</p>
+        </div>
+
+        <div class="flow-card">
+          <div class="flow-svg-wrap">
+            <svg viewBox="0 0 820 220" role="img" aria-label="STUN reflection and TURN relay traffic flow over a NAT barrier">
+              <!-- Subtle grid backdrop -->
+              <rect x="0" y="0" width="820" height="220" fill="#f8fafc" />
+
+              <!-- TURN relay arc arching over the NAT barrier (green) -->
+              <path d="M134 148 V64 A276 276 0 0 1 686 64 V134" fill="none" stroke="#16a34a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+              <path d="M676 122 L686 136 L696 122" fill="none" stroke="#16a34a" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+
+              <!-- STUN reflection path (blue, lower loop stopping at server) -->
+              <path d="M170 154 H348" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" />
+              <path d="M348 168 H178" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-dasharray="5 5" stroke-linecap="round" />
+              <path d="M188 161 L176 168 L188 175" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" />
+
+              <!-- NAT barrier wall in center -->
+              <rect x="401" y="76" width="18" height="122" rx="9" fill="#334155" />
+              <text x="410" y="213" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11.5" font-weight="500" fill="#64748b">NAT</text>
+
+              <!-- TURN server badge at top of arc -->
+              <rect x="330" y="20" width="160" height="38" rx="6" fill="#ffffff" stroke="#16a34a" stroke-width="2" />
+              <text x="410" y="43" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="12.5" font-weight="500" fill="#15803d">stutter.js relay</text>
+
+              <!-- Client node -->
+              <rect x="44" y="138" width="126" height="44" rx="6" fill="#ffffff" stroke="#0284c7" stroke-width="2" />
+              <text x="107" y="164" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="600" fill="#0f172a">Client</text>
+
+              <!-- Peer node -->
+              <rect x="650" y="138" width="126" height="44" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="2" />
+              <text x="713" y="164" text-anchor="middle" font-family="IBM Plex Sans, sans-serif" font-size="13.5" font-weight="600" fill="#0f172a">Peer</text>
+
+              <!-- Labels -->
+              <text x="262" y="146" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#0369a1">Binding Request</text>
+              <text x="262" y="186" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" fill="#0369a1">XOR-MAPPED-ADDRESS</text>
+            </svg>
+          </div>
+          <div class="flow-caption">
+            <span class="flow-legend-item"><span class="legend-dot blue"></span>STUN discovers reflexive IP and port</span>
+            <span class="flow-legend-item"><span class="legend-dot green"></span>TURN relays packets via Send/Data or ChannelData</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="features-heading">
+        <div class="section-header">
+          <h2 id="features-heading">Built for Node.js services</h2>
+        </div>
+
+        <div class="features-grid">
+          <div class="feature-item">
+            <h3>Zero dependencies</h3>
+            <p>Uses only Node.js built-ins (<code>node:dgram</code>, <code>node:net</code>, <code>node:tls</code>, <code>node:crypto</code>). Ships dual ESM and CommonJS builds with strict TypeScript declarations.</p>
+          </div>
+          <div class="feature-item">
+            <h3>RFC-verified wire engine</h3>
+            <p>Implements STUN (RFC 8489 and 5389) and TURN (RFC 8656, 5766, and 6156), verified byte-for-byte against the official RFC 5769 test vectors.</p>
+          </div>
+          <div class="feature-item">
+            <h3>Modern auth and TLS</h3>
+            <p>Short-term and long-term credentials, SHA-256 and <code>USERHASH</code> anonymity, <code>obMatJos2</code> bid-down protection, TURN REST <code>use-auth-secret</code>, and STUNS/TURNS over TLS.</p>
+          </div>
+          <div class="feature-item">
+            <h3>Production relay controls</h3>
+            <p>Real OS UDP relay sockets, <code>ChannelData</code> fast path with TCP 4-byte padding, <code>EVEN-PORT</code> reservations, IPv6 allocations, quotas, and CIDR peer filtering.</p>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/logo-light.svg" alt="stutter.js" width="110" height="32" />
+        <div>MIT License &middot; David Rivera</div>
+      </div>
+      <nav class="footer-links" aria-label="Documentation links">
+        <a href="./docs/index.html">Getting Started</a>
+        <a href="./docs/stun-server.html">STUN Server</a>
+        <a href="./docs/turn-server.html">TURN Server</a>
+        <a href="./docs/authentication.html">Auth &amp; TLS</a>
+        <a href="./docs/protocol-codec.html">Protocol Codec</a>
+        <a href="./docs/cli-and-rfc.html">CLI &amp; RFCs</a>
+        <a href="https://github.com/duhruh/stutter.js">GitHub</a>
+      </nav>
+    </div>
+  </footer>
+
+  <script src="./site.js"></script>
+</body>
+</html>

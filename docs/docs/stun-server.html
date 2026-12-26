@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>STUN Server | stutter.js Docs</title>
+  <meta name="description" content="Complete configuration options, events, transports, and examples for StunServer." />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../index.html" aria-label="stutter.js home">
+        <img src="../assets/logo-light.svg" alt="stutter.js" width="132" height="38" />
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a class="active" href="./index.html">Docs</a>
+        <a class="hide-xs" href="./protocol-codec.html">Protocol</a>
+        <a class="hide-xs" href="./cli-and-rfc.html">CLI</a>
+        <a href="https://github.com/duhruh/stutter.js">GitHub</a>
+        <button class="mobile-menu-btn" id="sidebar-toggle" type="button" aria-expanded="false" aria-controls="docs-sidebar">Docs menu</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation">
+      <div class="sidebar-group">
+        <p class="sidebar-heading">Guide</p>
+        <ul class="sidebar-nav">
+          <li><a href="./index.html">Getting Started</a></li>
+          <li><a class="active" href="./stun-server.html">STUN Server</a></li>
+          <li><a href="./turn-server.html">TURN Server</a></li>
+          <li><a href="./authentication.html">Authentication &amp; TLS</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group">
+        <p class="sidebar-heading">Reference</p>
+        <ul class="sidebar-nav">
+          <li><a href="./protocol-codec.html">Protocol Codec</a></li>
+          <li><a href="./cli-and-rfc.html">CLI &amp; RFC Compliance</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="docs-main">
+      <p class="breadcrumb">Docs / STUN Server</p>
+      <h1>STUN Server</h1>
+      <p class="lead">
+        <code>StunServer</code> implements RFC 8489 and RFC 5389 Binding requests and indications over UDP, TCP, TLS (STUNS), and IPv6. Use it directly or via the <code>createStunServer()</code> factory helper.
+      </p>
+
+      <div class="page-toc-inline">
+        <strong>On this page</strong>
+        <ul>
+          <li><a href="#options">StunServerOptions</a></li>
+          <li><a href="#transports">Multi-transport setup</a></li>
+          <li><a href="#redirect">Alternate server redirect</a></li>
+          <li><a href="#fingerprint">Fingerprint and legacy attributes</a></li>
+          <li><a href="#api">Methods, properties, and events</a></li>
+        </ul>
+      </div>
+
+      <h2 id="options">StunServerOptions</h2>
+      <p>All options are optional. Calling <code>new StunServer()</code> starts an unauthenticated UDP and TCP server on <code>0.0.0.0:3478</code>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Option</th>
+              <th>Type</th>
+              <th>Default</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>host</code></td>
+              <td><code>string</code></td>
+              <td><code>'0.0.0.0'</code></td>
+              <td>Bind IP address for UDP and TCP listeners. Pass an IPv6 address such as <code>'::'</code> or <code>'::1'</code> to bind IPv6 directly.</td>
+            </tr>
+            <tr>
+              <td><code>port</code></td>
+              <td><code>number</code></td>
+              <td><code>3478</code></td>
+              <td>Listen port for UDP and TCP. Pass <code>0</code> for an OS-assigned ephemeral port.</td>
+            </tr>
+            <tr>
+              <td><code>udp</code></td>
+              <td><code>boolean</code></td>
+              <td><code>true</code></td>
+              <td>Enable the UDP listener.</td>
+            </tr>
+            <tr>
+              <td><code>tcp</code></td>
+              <td><code>boolean</code></td>
+              <td><code>true</code></td>
+              <td>Enable the TCP listener. Uses <code>StreamFramer</code> for split and pipelined messages.</td>
+            </tr>
+            <tr>
+              <td><code>ipv6</code></td>
+              <td><code>boolean</code></td>
+              <td><code>false</code></td>
+              <td>Open a separate <code>ipv6Only</code> UDP listener alongside an IPv4 <code>host</code>.</td>
+            </tr>
+            <tr>
+              <td><code>ipv6Host</code></td>
+              <td><code>string</code></td>
+              <td><code>'::'</code></td>
+              <td>Bind address for the secondary IPv6 UDP socket when <code>ipv6</code> is <code>true</code>.</td>
+            </tr>
+            <tr>
+              <td><code>ipv6Port</code></td>
+              <td><code>number</code></td>
+              <td>same as UDP</td>
+              <td>Port for the secondary IPv6 UDP socket.</td>
+            </tr>
+            <tr>
+              <td><code>tls</code></td>
+              <td><code>TlsConfig</code></td>
+              <td><code>undefined</code></td>
+              <td>Optional TLS config for STUNS (default port <code>5349</code>). See <a href="./authentication.html#tls">TLS config</a>.</td>
+            </tr>
+            <tr>
+              <td><code>auth</code></td>
+              <td><code>AuthConfig</code></td>
+              <td><code>{ mode: 'none' }</code></td>
+              <td>Authentication settings. Supports <code>none</code>, <code>short-term</code>, and <code>long-term</code>.</td>
+            </tr>
+            <tr>
+              <td><code>software</code></td>
+              <td><code>string | false</code></td>
+              <td><code>'stutter.js/1.0.0'</code></td>
+              <td>Value for the <code>SOFTWARE</code> attribute in responses. Pass <code>false</code> or <code>''</code> to omit it.</td>
+            </tr>
+            <tr>
+              <td><code>fingerprint</code></td>
+              <td><code>boolean</code></td>
+              <td><code>false</code></td>
+              <td>Append CRC-32 <code>FINGERPRINT</code> attribute to outgoing responses. Incoming requests with an invalid fingerprint are always silently dropped.</td>
+            </tr>
+            <tr>
+              <td><code>includeMappedAddress</code></td>
+              <td><code>boolean</code></td>
+              <td><code>false</code></td>
+              <td>Include legacy RFC 3489 <code>MAPPED-ADDRESS</code> alongside <code>XOR-MAPPED-ADDRESS</code>.</td>
+            </tr>
+            <tr>
+              <td><code>alternateServer</code></td>
+              <td><code>TransportAddress</code></td>
+              <td><code>undefined</code></td>
+              <td>Reply to valid Binding requests with <code>300 Try Alternate</code> and the given <code>{ address, port, family }</code>.</td>
+            </tr>
+            <tr>
+              <td><code>transactionCacheTtlMs</code></td>
+              <td><code>number</code></td>
+              <td><code>40000</code></td>
+              <td>TTL in milliseconds for the UDP response cache so retransmissions return the exact cached response.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="transports">Multi-transport setup</h2>
+      <p>Here is a STUN server listening on IPv4 UDP/TCP, IPv6 UDP, and TLS (STUNS) simultaneously:</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">import fs from 'node:fs';
+import { createStunServer } from 'stutter';
+
+const server = createStunServer({
+  host: '0.0.0.0',
+  port: 3478,
+  udp: true,
+  tcp: true,
+  ipv6: true,
+  ipv6Host: '::',
+  tls: {
+    port: 5349,
+    cert: fs.readFileSync('/etc/ssl/certs/fullchain.pem'),
+    key: fs.readFileSync('/etc/ssl/private/privkey.pem'),
+  },
+  software: false,
+  fingerprint: true,
+});
+
+const bound = await server.listen();
+console.log(bound);</code></pre>
+      </div>
+
+      <h2 id="redirect">Alternate server redirect</h2>
+      <p>You can drain traffic from a node or steer clients to another region with <code>alternateServer</code>. When configured, valid Binding requests receive a <code>300 Try Alternate</code> error response containing the <code>ALTERNATE-SERVER</code> attribute.</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">import { StunServer } from 'stutter';
+
+const redirector = new StunServer({
+  port: 3478,
+  alternateServer: {
+    address: '198.51.100.25',
+    port: 3478,
+    family: 'IPv4',
+  },
+});
+
+await redirector.listen();</code></pre>
+      </div>
+
+      <h2 id="fingerprint">Fingerprint, cache, and malformed packets</h2>
+      <p><code>StunServer</code> follows RFC 8489 §6.3.1 for packet validation and UDP reliability:</p>
+      <ul>
+        <li>Non-STUN packets and malformed STUN frames are silently discarded.</li>
+        <li>If an incoming packet carries a <code>FINGERPRINT</code> attribute that fails CRC-32 verification, it is silently dropped.</li>
+        <li>Incoming success or error responses are ignored so the server cannot be bounced into a reflection loop.</li>
+        <li>Unknown comprehension-required attributes (<code>0x0000..0x7FFF</code>) return <code>420 Unknown Attribute</code> with an <code>UNKNOWN-ATTRIBUTES</code> list.</li>
+        <li>UDP responses are cached per 5-tuple and 96-bit transaction ID for <code>transactionCacheTtlMs</code> (40 seconds by default), matching the RFC 8489 retransmission window.</li>
+        <li>Unsupported STUN methods (anything other than <code>BINDING</code>) return <code>400 Bad Request</code>.</li>
+      </ul>
+
+      <h2 id="api">Methods, properties, and events</h2>
+      <p><code>StunServer</code> extends Node's <code>EventEmitter</code>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Member</th>
+              <th>Signature / Type</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>listen()</code></td>
+              <td><code>Promise&lt;BoundAddressInfo&gt;</code></td>
+              <td>Opens all enabled listeners and resolves with bound addresses.</td>
+            </tr>
+            <tr>
+              <td><code>close()</code></td>
+              <td><code>Promise&lt;void&gt;</code></td>
+              <td>Closes the transaction cache, active sockets, and listeners.</td>
+            </tr>
+            <tr>
+              <td><code>addresses</code></td>
+              <td><code>BoundAddressInfo</code></td>
+              <td>Getter returning <code>{ udp?, udp6?, tcp?, tls? }</code>.</td>
+            </tr>
+            <tr>
+              <td><code>authenticator</code></td>
+              <td><code>Authenticator</code></td>
+              <td>Underlying authenticator instance.</td>
+            </tr>
+            <tr>
+              <td><code>options</code></td>
+              <td><code>StunServerOptions</code></td>
+              <td>Options object passed to the constructor.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Events</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>Listener arguments</th>
+              <th>When emitted</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>'listening'</code></td>
+              <td><code>(info: BoundAddressInfo)</code></td>
+              <td>After <code>listen()</code> binds all transports.</td>
+            </tr>
+            <tr>
+              <td><code>'binding'</code></td>
+              <td><code>(msg: StunMessage, client: ClientContext)</code></td>
+              <td>After sending a Binding Success Response.</td>
+            </tr>
+            <tr>
+              <td><code>'indication'</code></td>
+              <td><code>(msg: StunMessage, client: ClientContext)</code></td>
+              <td>When a Binding Indication arrives (no response is sent).</td>
+            </tr>
+            <tr>
+              <td><code>'error'</code></td>
+              <td><code>(err: Error)</code></td>
+              <td>On socket, send, TLS, or stream framing errors.</td>
+            </tr>
+            <tr>
+              <td><code>'close'</code></td>
+              <td><code>()</code></td>
+              <td>After <code>close()</code> finishes shutting down all sockets.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">server.on('binding', (msg, client) => {
+  console.log(
+    `Binding via ${client.transport} from ${client.remote.address}:${client.remote.port}`
+  );
+});
+
+server.on('indication', (_msg, client) => {
+  console.log(`Keepalive indication from ${client.remote.address}:${client.remote.port}`);
+});
+
+server.on('error', (err) => {
+  console.error('Socket or framing error:', err);
+});</code></pre>
+      </div>
+
+      <div class="callout">
+        <span class="callout-title">Always attach an error listener</span>
+        <p>Like any Node.js <code>EventEmitter</code>, emitting <code>'error'</code> without a listener crashes the process. Attach <code>server.on('error', ...)</code> in production services, especially when exposing TCP or TLS ports to the public internet where malformed streams trigger <code>FramingError</code>.</p>
+      </div>
+
+      <nav class="docs-pager" aria-label="Pagination">
+        <a class="pager-link prev" href="./index.html">
+          <span class="pager-label">Previous</span>
+          <span class="pager-title">&larr; Getting Started</span>
+        </a>
+        <a class="pager-link next" href="./turn-server.html">
+          <span class="pager-label">Next</span>
+          <span class="pager-title">TURN Server &rarr;</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>

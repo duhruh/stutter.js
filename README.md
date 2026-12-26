@@ -1,4 +1,16 @@
-# stutter.js
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/logo-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="./docs/assets/logo-light.svg">
+    <img alt="stutter.js" src="./docs/assets/logo-light.svg" width="220">
+  </picture>
+</p>
+
+<p>
+  <a href="https://duhruh.github.io/stutter.js/">Website</a> &middot;
+  <a href="https://duhruh.github.io/stutter.js/docs/">Documentation</a> &middot;
+  <a href="https://duhruh.github.io/stutter.js/docs/cli-and-rfc.html">CLI &amp; RFCs</a>
+</p>
 
 A **zero-dependency**, strict TypeScript, RFC-compliant **STUN** and **TURN** server and protocol library for Node.js (`>=18.0.0`).
 
@@ -141,7 +153,7 @@ Includes all `StunServerOptions` plus:
 - `minPort` (`49152`), `maxPort` (`65535`)
 - `defaultLifetime` (`600`), `maxLifetime` (`3600`), `permissionLifetime` (`300`), `channelLifetime` (`600`), `reservationLifetime` (`30`)
 - `maxAllocations` (`1000`), `maxAllocationsPerUser` (`100`)
-- `rfc5766ChannelRange` (`false` — RFC 8656 `0x4000..0x4FFF` by default)
+- `rfc5766ChannelRange` (`false`, uses RFC 8656 `0x4000..0x4FFF` by default)
 - `allowLoopbackPeers` (defaults to `true` when `relayIp` is loopback, `false` otherwise)
 - `deniedPeerCidrs`, `peerFilter`
 

@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Protocol Codec | stutter.js Docs</title>
+  <meta name="description" content="Encode and decode STUN/TURN packets, ChannelData frames, crypto helpers, and TCP/TLS streams with stutter.js." />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../index.html" aria-label="stutter.js home">
+        <img src="../assets/logo-light.svg" alt="stutter.js" width="132" height="38" />
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a href="./index.html">Docs</a>
+        <a class="active hide-xs" href="./protocol-codec.html">Protocol</a>
+        <a class="hide-xs" href="./cli-and-rfc.html">CLI</a>
+        <a href="https://github.com/duhruh/stutter.js">GitHub</a>
+        <button class="mobile-menu-btn" id="sidebar-toggle" type="button" aria-expanded="false" aria-controls="docs-sidebar">Docs menu</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation">
+      <div class="sidebar-group">
+        <p class="sidebar-heading">Guide</p>
+        <ul class="sidebar-nav">
+          <li><a href="./index.html">Getting Started</a></li>
+          <li><a href="./stun-server.html">STUN Server</a></li>
+          <li><a href="./turn-server.html">TURN Server</a></li>
+          <li><a href="./authentication.html">Authentication &amp; TLS</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group">
+        <p class="sidebar-heading">Reference</p>
+        <ul class="sidebar-nav">
+          <li><a class="active" href="./protocol-codec.html">Protocol Codec</a></li>
+          <li><a href="./cli-and-rfc.html">CLI &amp; RFC Compliance</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="docs-main">
+      <p class="breadcrumb">Docs / Protocol Codec</p>
+      <h1>Protocol Codec</h1>
+      <p class="lead">
+        You can use stutter.js purely as a low-level binary protocol library to write custom STUN/TURN clients, proxies, NAT probes, or automated test harnesses without starting a server.
+      </p>
+
+      <div class="page-toc-inline">
+        <strong>On this page</strong>
+        <ul>
+          <li><a href="#messages">Messages</a></li>
+          <li><a href="#udp-client">Custom UDP STUN client</a></li>
+          <li><a href="#crypto">Integrity and crypto</a></li>
+          <li><a href="#channel-data">ChannelData and StreamFramer</a></li>
+          <li><a href="#addresses">Address utilities and enums</a></li>
+        </ul>
+      </div>
+
+      <h2 id="messages">Encoding and decoding messages</h2>
+      <p><code>encodeStunMessage()</code> handles bit-interleaved message types, 4-byte attribute padding, <code>MESSAGE-INTEGRITY</code> ordering (SHA-1 before SHA-256), and trailing <code>FINGERPRINT</code> CRC-32 calculation automatically.</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">import {
+  AttributeType,
+  MessageClass,
+  StunMethod,
+  createTransactionId,
+  decodeStunMessage,
+  deriveShortTermKey,
+  encodeStunMessage,
+  getAttribute,
+} from 'stutter';
+
+const txId = createTransactionId();
+
+const packet = encodeStunMessage({
+  method: StunMethod.BINDING,
+  messageClass: MessageClass.REQUEST,
+  transactionId: txId,
+  attributes: [
+    { type: AttributeType.USERNAME, value: 'alice' },
+    { type: AttributeType.SOFTWARE, value: 'my-client/1.0' },
+  ],
+  integrity: {
+    key: deriveShortTermKey('shared-secret'),
+    algorithm: 'sha256',
+  },
+  fingerprint: true,
+});
+
+const decoded = decodeStunMessage(packet);
+const username = getAttribute(decoded, AttributeType.USERNAME);
+console.log(decoded.method, decoded.messageClass, username?.value);</code></pre>
+      </div>
+
+      <h3>Message helpers</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Function</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>createTransactionId()</code></td>
+              <td>Returns a cryptographically random 12-byte (96-bit) transaction ID <code>Buffer</code>.</td>
+            </tr>
+            <tr>
+              <td><code>isStunMessage(buf)</code></td>
+              <td>Fast header check (at least 20 bytes, top 2 bits <code>00</code>, magic cookie <code>0x2112A442</code>, length divisible by 4).</td>
+            </tr>
+            <tr>
+              <td><code>encodeStunMessage(options)</code></td>
+              <td>Encodes any STUN/TURN request, indication, success response, or error response.</td>
+            </tr>
+            <tr>
+              <td><code>decodeStunMessage(buf)</code></td>
+              <td>Parses header, attributes, unknown comprehension-required list, and integrity/fingerprint byte offsets.</td>
+            </tr>
+            <tr>
+              <td><code>getAttribute(msg, type)</code></td>
+              <td>Returns the first matching typed attribute from a decoded <code>StunMessage</code>, or <code>undefined</code>.</td>
+            </tr>
+            <tr>
+              <td><code>getAttributes(msg, type)</code></td>
+              <td>Returns all matching attributes (for repeated attributes such as <code>XOR-PEER-ADDRESS</code>).</td>
+            </tr>
+            <tr>
+              <td><code>buildSuccessResponse(req, attrs, opts)</code></td>
+              <td>Builds a success response matching <code>req.method</code> and <code>req.transactionId</code>.</td>
+            </tr>
+            <tr>
+              <td><code>buildErrorResponse(req, code, opts)</code></td>
+              <td>Builds an error response with standard RFC reason phrase and optional extra attributes.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="udp-client">Example: Minimal UDP STUN client</h2>
+      <p>This standalone script sends a STUN Binding request to a server and prints the discovered public IP and port from <code>XOR-MAPPED-ADDRESS</code>:</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">import dgram from 'node:dgram';
+import {
+  AttributeType,
+  MessageClass,
+  StunMethod,
+  decodeStunMessage,
+  encodeStunMessage,
+  getAttribute,
+  isStunMessage,
+  verifyFingerprint,
+} from 'stutter';
+
+const socket = dgram.createSocket('udp4');
+
+const request = encodeStunMessage({
+  method: StunMethod.BINDING,
+  messageClass: MessageClass.REQUEST,
+  fingerprint: true,
+});
+
+socket.on('message', (data) => {
+  if (!isStunMessage(data)) return;
+  const msg = decodeStunMessage(data);
+
+  if (msg.fingerprintOffset !== undefined) {
+    if (!verifyFingerprint(msg.raw, msg.fingerprintOffset)) {
+      console.error('Fingerprint mismatch');
+      return;
+    }
+  }
+
+  const mapped = getAttribute(msg, AttributeType.XOR_MAPPED_ADDRESS);
+  if (mapped) {
+    console.log('Public address:', `${mapped.value.address}:${mapped.value.port}`);
+  }
+  socket.close();
+});
+
+socket.send(request, 3478, '127.0.0.1');</code></pre>
+      </div>
+
+      <h2 id="crypto">Integrity, keys, and fingerprints</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Helper</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>deriveShortTermKey(password)</code></td>
+              <td>Returns UTF-8 bytes of the OpaqueString-prepared password.</td>
+            </tr>
+            <tr>
+              <td><code>deriveLongTermKeyMd5(user, realm, pass)</code></td>
+              <td>Computes <code>MD5(user + ":" + realm + ":" + pass)</code> (RFC 5389 / RFC 8489 legacy).</td>
+            </tr>
+            <tr>
+              <td><code>deriveLongTermKeySha256(user, realm, pass)</code></td>
+              <td>Computes <code>SHA-256(user + ":" + realm + ":" + pass)</code> (RFC 8489).</td>
+            </tr>
+            <tr>
+              <td><code>computeUserhash(username, realm)</code></td>
+              <td>Computes the 32-byte RFC 8489 <code>USERHASH</code> value.</td>
+            </tr>
+            <tr>
+              <td><code>computeMessageIntegrity(raw, offset, key, alg)</code></td>
+              <td>Computes HMAC-SHA1 or HMAC-SHA256 using RFC 8489 header length adjustment.</td>
+            </tr>
+            <tr>
+              <td><code>verifyMessageIntegrity(raw, offset, val, key, alg)</code></td>
+              <td>Constant-time check for <code>MESSAGE-INTEGRITY</code> or <code>MESSAGE-INTEGRITY-SHA256</code> (supports truncated SHA-256 values).</td>
+            </tr>
+            <tr>
+              <td><code>computeFingerprint(raw, offset)</code></td>
+              <td>Computes <code>CRC-32 XOR 0x5354554E</code>.</td>
+            </tr>
+            <tr>
+              <td><code>verifyFingerprint(raw, offset)</code></td>
+              <td>Validates an incoming packet's trailing <code>FINGERPRINT</code> attribute.</td>
+            </tr>
+            <tr>
+              <td><code>crc32(buf)</code></td>
+              <td>IEEE 802.3 CRC-32 returning an unsigned 32-bit integer.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2 id="channel-data">ChannelData and StreamFramer</h2>
+      <p>Over UDP, <code>ChannelData</code> messages start with a 4-byte header (channel number + payload length) and do not require padding. Over TCP and TLS, RFC 8656 §12.5 requires padding the payload to a 4-byte multiple. Pass <code>padTo4: true</code> when encoding and <code>isStream: true</code> when decoding on stream transports.</p>
+
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">import net from 'node:net';
+import {
+  StreamFramer,
+  decodeChannelData,
+  decodeStunMessage,
+  encodeChannelData,
+  isValidChannelNumber,
+} from 'stutter';
+
+const channel = 0x4000;
+if (!isValidChannelNumber(channel)) {
+  throw new Error('Channel number must be in 0x4000..0x4FFF');
+}
+
+// Encode a 5-byte payload padded to 8 bytes for TCP/TLS
+const frame = encodeChannelData(channel, Buffer.from('hello'), true);
+
+// Parse arbitrary split or coalesced TCP chunks cleanly
+const framer = new StreamFramer({ allowChannelData: true });
+const socket = net.connect(3478, '127.0.0.1', () => {
+  socket.write(frame);
+});
+
+socket.on('data', (chunk) => {
+  const packets = framer.push(chunk);
+  for (const pkt of packets) {
+    if (pkt.kind === 'channel') {
+      const ch = decodeChannelData(pkt.data, true);
+      console.log(`Channel 0x${ch.channelNumber.toString(16)}:`, ch.data.toString());
+    } else {
+      const stun = decodeStunMessage(pkt.data);
+      console.log('STUN packet method:', stun.method);
+    }
+  }
+});</code></pre>
+      </div>
+
+      <h2 id="addresses">Address utilities and protocol enums</h2>
+      <p>Address helpers normalize IPv4-mapped IPv6 addresses (<code>::ffff:127.0.0.1</code> becomes <code>127.0.0.1</code>) and handle RFC 8489 XOR obfuscation:</p>
+      <ul>
+        <li><code>normalizeIp(ip)</code>: Returns <code>{ address, family }</code> with IPv4-mapped IPv6 unwrapped.</li>
+        <li><code>encodeXorAddress(addr, transactionId)</code> / <code>decodeXorAddress(buf, transactionId)</code>: Encodes and decodes <code>XOR-MAPPED-ADDRESS</code>, <code>XOR-PEER-ADDRESS</code>, and <code>XOR-RELAYED-ADDRESS</code> for IPv4 and IPv6.</li>
+        <li><code>isLoopbackIp(ip)</code>: Checks IPv4 <code>127.0.0.0/8</code> and IPv6 <code>::1</code>.</li>
+        <li><code>ipMatchesCidr(ip, cidr)</code>: Matches an IPv4 or IPv6 address against CIDR notation such as <code>'10.0.0.0/8'</code> or <code>'fe80::/10'</code>.</li>
+        <li><code>formatTransportAddress(addr)</code>: Formats IPv4 as <code>ip:port</code> and IPv6 as <code>[ip]:port</code>.</li>
+      </ul>
+
+      <p>Core enums exported from <code>stutter</code>:</p>
+      <ul>
+        <li><code>MessageClass</code>: <code>REQUEST</code>, <code>INDICATION</code>, <code>SUCCESS_RESPONSE</code>, <code>ERROR_RESPONSE</code></li>
+        <li><code>StunMethod</code>: <code>BINDING</code>, <code>ALLOCATE</code>, <code>REFRESH</code>, <code>SEND</code>, <code>DATA</code>, <code>CREATE_PERMISSION</code>, <code>CHANNEL_BIND</code></li>
+        <li><code>AttributeType</code>: All RFC 8489 and RFC 8656 attribute codepoints including <code>XOR_MAPPED_ADDRESS</code>, <code>MESSAGE_INTEGRITY_SHA256</code>, <code>PASSWORD_ALGORITHM(S)</code>, <code>USERHASH</code>, <code>EVEN_PORT</code>, <code>RESERVATION_TOKEN</code>, and <code>REQUESTED_ADDRESS_FAMILY</code></li>
+        <li><code>StunErrorCode</code>, <code>AddressFamily</code>, <code>TransportProtocol</code>, <code>PasswordAlgorithmId</code>, <code>SecurityFeature</code></li>
+      </ul>
+
+      <nav class="docs-pager" aria-label="Pagination">
+        <a class="pager-link prev" href="./authentication.html">
+          <span class="pager-label">Previous</span>
+          <span class="pager-title">&larr; Authentication &amp; TLS</span>
+        </a>
+        <a class="pager-link next" href="./cli-and-rfc.html">
+          <span class="pager-label">Next</span>
+          <span class="pager-title">CLI &amp; RFC Compliance &rarr;</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>

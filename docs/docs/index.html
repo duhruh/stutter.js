@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Getting Started | stutter.js Docs</title>
+  <meta name="description" content="Install stutter.js and run your first STUN or TURN server in Node.js." />
+  <link rel="icon" type="image/svg+xml" href="../favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../styles.css" />
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="../index.html" aria-label="stutter.js home">
+        <img src="../assets/logo-light.svg" alt="stutter.js" width="132" height="38" />
+      </a>
+      <nav class="top-nav" aria-label="Primary">
+        <a class="active" href="./index.html">Docs</a>
+        <a class="hide-xs" href="./protocol-codec.html">Protocol</a>
+        <a class="hide-xs" href="./cli-and-rfc.html">CLI</a>
+        <a href="https://github.com/duhruh/stutter.js">GitHub</a>
+        <button class="mobile-menu-btn" id="sidebar-toggle" type="button" aria-expanded="false" aria-controls="docs-sidebar">Docs menu</button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="docs-shell">
+    <aside class="docs-sidebar" id="docs-sidebar" aria-label="Documentation">
+      <div class="sidebar-group">
+        <p class="sidebar-heading">Guide</p>
+        <ul class="sidebar-nav">
+          <li><a class="active" href="./index.html">Getting Started</a></li>
+          <li><a href="./stun-server.html">STUN Server</a></li>
+          <li><a href="./turn-server.html">TURN Server</a></li>
+          <li><a href="./authentication.html">Authentication &amp; TLS</a></li>
+        </ul>
+      </div>
+      <div class="sidebar-group">
+        <p class="sidebar-heading">Reference</p>
+        <ul class="sidebar-nav">
+          <li><a href="./protocol-codec.html">Protocol Codec</a></li>
+          <li><a href="./cli-and-rfc.html">CLI &amp; RFC Compliance</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="docs-main">
+      <p class="breadcrumb">Docs / Getting Started</p>
+      <h1>Getting Started</h1>
+      <p class="lead">
+        stutter.js is a zero-dependency STUN (RFC 8489 and 5389) and TURN (RFC 8656, 5766, and 6156) server and wire codec for Node.js. It runs only on built-in modules and ships both ESM and CommonJS builds with TypeScript types.
+      </p>
+
+      <div class="page-toc-inline">
+        <strong>On this page</strong>
+        <ul>
+          <li><a href="#requirements">Requirements</a></li>
+          <li><a href="#installation">Installation</a></li>
+          <li><a href="#first-stun">First STUN server</a></li>
+          <li><a href="#first-turn">First TURN server</a></li>
+          <li><a href="#shutdown">Graceful shutdown</a></li>
+          <li><a href="#webrtc">WebRTC client config</a></li>
+        </ul>
+      </div>
+
+      <h2 id="requirements">Requirements</h2>
+      <ul>
+        <li><strong>Node.js 18.0.0 or newer</strong> (<code>engines.node: "&gt;=18.0.0"</code>)</li>
+        <li>UDP and TCP port <code>3478</code> open on your host (plus <code>5349</code> if enabling TLS)</li>
+        <li>For TURN relays, a UDP port range open for relayed sockets (defaults to <code>49152</code> through <code>65535</code>)</li>
+      </ul>
+
+      <h2 id="installation">Installation</h2>
+      <p>Install the package from npm:</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">bash</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="bash">npm install stutter</code></pre>
+      </div>
+
+      <p>You can import stutter.js with either ES Modules or CommonJS:</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">// ES Modules / TypeScript
+import { StunServer, TurnServer, VERSION } from 'stutter';
+
+// CommonJS
+const { StunServer, TurnServer, VERSION } = require('stutter');</code></pre>
+      </div>
+
+      <p>If you only want to run a server without writing code, use the bundled CLI via <code>npx stutter</code>. See the <a href="./cli-and-rfc.html">CLI &amp; RFC Compliance</a> page for every flag and config file option.</p>
+
+      <h2 id="first-stun">Your first STUN server</h2>
+      <p>By default, <code>StunServer</code> binds both UDP and TCP on <code>0.0.0.0:3478</code> with authentication turned off. Calling <code>listen()</code> resolves with a <code>BoundAddressInfo</code> object showing the exact sockets that opened.</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">import { StunServer } from 'stutter';
+
+const stun = new StunServer({
+  host: '0.0.0.0',
+  port: 3478,
+  fingerprint: true,
+});
+
+stun.on('error', (err) => {
+  console.error('STUN error:', err.message);
+});
+
+const addresses = await stun.listen();
+console.log('STUN listening:', addresses);
+// Example output:
+// {
+//   udp: { address: '0.0.0.0', port: 3478, family: 'IPv4' },
+//   tcp: { address: '0.0.0.0', port: 3478, family: 'IPv4' }
+// }</code></pre>
+      </div>
+
+      <p>If you pass <code>port: 0</code>, the OS picks a free port and <code>server.addresses</code> reports which port was assigned. That is useful for automated tests.</p>
+
+      <h2 id="first-turn">Your first TURN server</h2>
+      <p>A <code>TurnServer</code> also answers regular STUN Binding requests on the same port, so you usually do not need to run both servers side by side. Unlike <code>StunServer</code>, <code>TurnServer</code> defaults to <code>long-term</code> authentication with realm <code>'stutter.js'</code> so random hosts cannot abuse your server as an open relay.</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">import { TurnServer } from 'stutter';
+
+const turn = new TurnServer({
+  host: '0.0.0.0',
+  port: 3478,
+  externalIp: '203.0.113.10',
+  minPort: 49152,
+  maxPort: 65535,
+  auth: {
+    mode: 'long-term',
+    realm: 'example.org',
+    credentials: {
+      alice: 'replace-with-strong-password',
+    },
+  },
+  deniedPeerCidrs: [
+    '10.0.0.0/8',
+    '172.16.0.0/12',
+    '192.168.0.0/16',
+    '169.254.0.0/16',
+  ],
+});
+
+turn.on('allocation', (alloc) => {
+  console.log('Allocated relay:', alloc.relayedAddress, 'for', alloc.username);
+});
+
+turn.on('error', (err) => {
+  console.error('TURN error:', err.message);
+});
+
+await turn.listen();</code></pre>
+      </div>
+
+      <div class="callout tip">
+        <span class="callout-title">Tip: Dynamic credentials for WebRTC</span>
+        <p>For browser apps, avoid static usernames and passwords in client code. Use <code>createRestCredentialProvider(secret)</code> to issue short-lived HMAC credentials from your backend. See <a href="./authentication.html#rest-credentials">Authentication &amp; TLS</a>.</p>
+      </div>
+
+      <h2 id="shutdown">Graceful shutdown</h2>
+      <p>Calling <code>close()</code> clears the UDP retransmission cache, closes every active relay socket and reservation token, destroys connected TCP/TLS client sockets, and shuts down all listening servers.</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">ts</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="ts">async function shutdown(signal: string) {
+  console.log(`Received ${signal}, closing server...`);
+  await turn.close();
+  process.exit(0);
+}
+
+process.once('SIGINT', () => void shutdown('SIGINT'));
+process.once('SIGTERM', () => void shutdown('SIGTERM'));</code></pre>
+      </div>
+
+      <h2 id="webrtc">WebRTC client configuration</h2>
+      <p>Once your server is reachable at <code>turn.example.org</code>, pass it into <code>RTCPeerConnection</code> using standard ICE URLs:</p>
+      <div class="code-block">
+        <div class="code-block-header">
+          <span class="code-lang">js</span>
+          <button class="code-copy-btn" type="button">Copy</button>
+        </div>
+        <pre><code data-lang="js">const pc = new RTCPeerConnection({
+  iceServers: [
+    { urls: 'stun:turn.example.org:3478' },
+    {
+      urls: [
+        'turn:turn.example.org:3478?transport=udp',
+        'turn:turn.example.org:3478?transport=tcp',
+        'turns:turn.example.org:5349?transport=tcp',
+      ],
+      username: credentials.username,
+      credential: credentials.password,
+    },
+  ],
+});</code></pre>
+      </div>
+
+      <nav class="docs-pager" aria-label="Pagination">
+        <a class="pager-link next" href="./stun-server.html">
+          <span class="pager-label">Next</span>
+          <span class="pager-title">STUN Server &rarr;</span>
+        </a>
+      </nav>
+    </main>
+  </div>
+
+  <script src="../site.js"></script>
+</body>
+</html>
