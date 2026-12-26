@@ -1,21 +1,64 @@
 {
-    "name": "stutter",
-    "main": "index", 
-    "version": "0.0.1",
-    "description": "Stun/Turn server for Node!",
-    "author": {
-        "name": "David Rivera",
-        "email": "David.R.Rivera193@gmail.com"
-    },
-    "repository": {
-        "type": "git",
-        "url": "https://github.com/davidrivera/stutter.js.git"
-    },
-    "dependencies":{
-        "buffertools":">=1.1.1", 
-        "buffer-crc32":">=0.2.1" 
-    }, 
-    "engines": {
-        "node": ">=0.4.0"
+  "name": "stutter",
+  "version": "1.0.0",
+  "description": "Zero-dependency, RFC-compliant STUN (RFC 8489/5389) and TURN (RFC 8656/5766/6156) server and protocol library for Node.js",
+  "type": "module",
+  "main": "./dist/cjs/index.js",
+  "module": "./dist/esm/index.js",
+  "types": "./dist/esm/index.d.ts",
+  "bin": {
+    "stutter": "./dist/esm/cli.js"
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/esm/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
     }
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "clean": "node -e \"const fs=require('fs'); for (const d of ['dist','dist-test']) fs.rmSync(d,{recursive:true,force:true});\"",
+    "build": "tsc -p tsconfig.json && tsc -p tsconfig.cjs.json && node -e \"require('fs').writeFileSync('dist/cjs/package.json', JSON.stringify({type:'commonjs'}, null, 2) + '\\n')\"",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test \"dist-test/test/**/*.test.js\"",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "keywords": [
+    "stun",
+    "turn",
+    "webrtc",
+    "nat",
+    "traversal",
+    "rfc8489",
+    "rfc8656",
+    "rfc5389",
+    "rfc5766"
+  ],
+  "author": {
+    "name": "David Rivera",
+    "email": "David.R.Rivera193@gmail.com"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/davidrivera/stutter.js.git"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
 }
