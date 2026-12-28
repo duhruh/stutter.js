@@ -90,7 +90,7 @@
   deriveShortTermKey,
   encodeStunMessage,
   getAttribute,
-} from 'stutter';
+} from '@duhruh/stutter';
 
 const txId = createTransactionId();
 
@@ -177,7 +177,7 @@ import {
   getAttribute,
   isStunMessage,
   verifyFingerprint,
-} from 'stutter';
+} from '@duhruh/stutter';
 
 const socket = dgram.createSocket('udp4');
 
@@ -273,7 +273,7 @@ import {
   decodeStunMessage,
   encodeChannelData,
   isValidChannelNumber,
-} from 'stutter';
+} from '@duhruh/stutter';
 
 const channel = 0x4000;
 if (!isValidChannelNumber(channel)) {

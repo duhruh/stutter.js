@@ -47,8 +47,8 @@
           <div class="hero-actions">
             <a class="btn-primary" href="./docs/index.html">Read the docs</a>
             <div class="install-box">
-              <span><span class="prompt">$</span> npm install stutter</span>
-              <button class="copy-inline-btn" type="button" data-copy-text="npm install stutter">Copy</button>
+              <span><span class="prompt">$</span> npm install @duhruh/stutter</span>
+              <button class="copy-inline-btn" type="button" data-copy-text="npm install @duhruh/stutter">Copy</button>
             </div>
           </div>
         </div>
@@ -64,7 +64,7 @@
           </div>
 
           <div id="panel-turn" class="code-tab-panel active" role="tabpanel">
-            <pre><code data-lang="ts">import { TurnServer, createRestCredentialProvider } from 'stutter';
+            <pre><code data-lang="ts">import { TurnServer, createRestCredentialProvider } from '@duhruh/stutter';
 
 const turn = new TurnServer({
   port: 3478,
@@ -81,7 +81,7 @@ await turn.listen();</code></pre>
           </div>
 
           <div id="panel-stun" class="code-tab-panel" role="tabpanel">
-            <pre><code data-lang="ts">import { StunServer } from 'stutter';
+            <pre><code data-lang="ts">import { StunServer } from '@duhruh/stutter';
 
 const stun = new StunServer({
   host: '0.0.0.0',
@@ -95,10 +95,10 @@ console.log('STUN listening:', addresses);</code></pre>
 
           <div id="panel-cli" class="code-tab-panel" role="tabpanel">
             <pre><code data-lang="bash"># STUN server on UDP and TCP 3478
-npx stutter --mode stun --port 3478
+npx @duhruh/stutter --mode stun --port 3478
 
 # TURN relay with REST shared secret and TLS
-npx stutter --mode turn \
+npx @duhruh/stutter --mode turn \
   --realm example.org \
   --auth-secret "$TURN_SECRET" \
   --external-ip 203.0.113.10 \

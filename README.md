@@ -32,7 +32,7 @@ Originally written in 2013 and rebuilt for `v1.0.0` using only Node.js built-in 
 ## Install
 
 ```bash
-npm install stutter
+npm install @duhruh/stutter
 ```
 
 ## Quick Start
@@ -40,7 +40,7 @@ npm install stutter
 ### STUN Server (UDP + TCP)
 
 ```ts
-import { StunServer } from 'stutter';
+import { StunServer } from '@duhruh/stutter';
 
 const stun = new StunServer({
   host: '0.0.0.0',
@@ -55,7 +55,7 @@ console.log('STUN listening:', addresses);
 ### TURN Server (UDP + TCP + Long-Term Auth)
 
 ```ts
-import { TurnServer } from 'stutter';
+import { TurnServer } from '@duhruh/stutter';
 
 const turn = new TurnServer({
   host: '0.0.0.0',
@@ -79,7 +79,7 @@ await turn.listen();
 
 ```ts
 import fs from 'node:fs';
-import { TurnServer, createRestCredentialProvider } from 'stutter';
+import { TurnServer, createRestCredentialProvider } from '@duhruh/stutter';
 
 const turn = new TurnServer({
   host: '0.0.0.0',
@@ -110,7 +110,7 @@ import {
   decodeStunMessage,
   deriveShortTermKey,
   encodeStunMessage,
-} from 'stutter';
+} from '@duhruh/stutter';
 
 const packet = encodeStunMessage({
   method: StunMethod.BINDING,
@@ -128,13 +128,13 @@ console.log(parsed.method, parsed.messageClass, parsed.attributes);
 
 ```bash
 # STUN server on port 3478
-npx stutter --mode stun --port 3478
+npx @duhruh/stutter --mode stun --port 3478
 
 # TURN server with static user
-npx stutter --mode turn --port 3478 --realm example.org --user alice:secret --external-ip 203.0.113.10
+npx @duhruh/stutter --mode turn --port 3478 --realm example.org --user alice:secret --external-ip 203.0.113.10
 
 # TURN server with REST shared secret and TLS
-npx stutter --mode turn --realm example.org --auth-secret mysecret --tls-cert cert.pem --tls-key key.pem
+npx @duhruh/stutter --mode turn --realm example.org --auth-secret mysecret --tls-cert cert.pem --tls-key key.pem
 ```
 
 ## Key Configuration Options

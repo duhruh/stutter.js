@@ -1,5 +1,5 @@
 {
-  "name": "stutter",
+  "name": "@duhruh/stutter",
   "version": "1.0.0",
   "description": "Zero-dependency, RFC-compliant STUN (RFC 8489/5389) and TURN (RFC 8656/5766/6156) server and protocol library for Node.js",
   "type": "module",
@@ -7,7 +7,7 @@
   "module": "./dist/esm/index.js",
   "types": "./dist/esm/index.d.ts",
   "bin": {
-    "stutter": "./dist/esm/cli.js"
+    "stutter": "dist/esm/cli.js"
   },
   "exports": {
     ".": {
@@ -51,7 +51,14 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/davidrivera/stutter.js.git"
+    "url": "git+https://github.com/duhruh/stutter.js.git"
+  },
+  "homepage": "https://duhruh.github.io/stutter.js/",
+  "bugs": {
+    "url": "https://github.com/duhruh/stutter.js/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   },
   "dependencies": {},
   "devDependencies": {

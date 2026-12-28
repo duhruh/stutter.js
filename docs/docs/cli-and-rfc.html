@@ -82,17 +82,17 @@
           <button class="code-copy-btn" type="button">Copy</button>
         </div>
         <pre><code data-lang="bash"># Unauthenticated STUN server on UDP and TCP 3478
-npx stutter --mode stun --port 3478
+npx @duhruh/stutter --mode stun --port 3478
 
 # TURN relay with static users (repeat --user for multiple accounts)
-npx stutter --mode turn --port 3478 \
+npx @duhruh/stutter --mode turn --port 3478 \
   --realm example.org \
   --user alice:secret1 \
   --user bob:secret2 \
   --external-ip 203.0.113.10
 
 # TURN relay with REST shared secret and TLS (port 5349)
-npx stutter --mode turn \
+npx @duhruh/stutter --mode turn \
   --realm example.org \
   --auth-secret "$TURN_SECRET" \
   --external-ip 203.0.113.10 \
@@ -102,7 +102,7 @@ npx stutter --mode turn \
   --fingerprint
 
 # Load options from a JSON file
-npx stutter --config ./stutter.json</code></pre>
+npx @duhruh/stutter --config ./stutter.json</code></pre>
       </div>
 
       <h2 id="cli-flags">Flags reference</h2>
@@ -250,7 +250,7 @@ npx stutter --config ./stutter.json</code></pre>
       </div>
 
       <h2 id="systemd">systemd service example</h2>
-      <p>For a simple single-host Linux deployment, install stutter globally (<code>npm install -g stutter</code>) and manage it with systemd:</p>
+      <p>For a simple single-host Linux deployment, install stutter globally (<code>npm install -g @duhruh/stutter</code>) and manage it with systemd:</p>
       <div class="code-block">
         <div class="code-block-header">
           <span class="code-lang">ini</span>

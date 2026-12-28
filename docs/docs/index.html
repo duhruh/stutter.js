@@ -89,7 +89,7 @@
           <span class="code-lang">bash</span>
           <button class="code-copy-btn" type="button">Copy</button>
         </div>
-        <pre><code data-lang="bash">npm install stutter</code></pre>
+        <pre><code data-lang="bash">npm install @duhruh/stutter</code></pre>
       </div>
 
       <p>You can import stutter.js with either ES Modules or CommonJS:</p>
@@ -99,13 +99,13 @@
           <button class="code-copy-btn" type="button">Copy</button>
         </div>
         <pre><code data-lang="ts">// ES Modules / TypeScript
-import { StunServer, TurnServer, VERSION } from 'stutter';
+import { StunServer, TurnServer, VERSION } from '@duhruh/stutter';
 
 // CommonJS
-const { StunServer, TurnServer, VERSION } = require('stutter');</code></pre>
+const { StunServer, TurnServer, VERSION } = require('@duhruh/stutter');</code></pre>
       </div>
 
-      <p>If you only want to run a server without writing code, use the bundled CLI via <code>npx stutter</code>. See the <a href="./cli-and-rfc.html">CLI &amp; RFC Compliance</a> page for every flag and config file option.</p>
+      <p>If you only want to run a server without writing code, use the bundled CLI via <code>npx @duhruh/stutter</code>. See the <a href="./cli-and-rfc.html">CLI &amp; RFC Compliance</a> page for every flag and config file option.</p>
 
       <h2 id="first-stun">Your first STUN server</h2>
       <p>By default, <code>StunServer</code> binds both UDP and TCP on <code>0.0.0.0:3478</code> with authentication turned off. Calling <code>listen()</code> resolves with a <code>BoundAddressInfo</code> object showing the exact sockets that opened.</p>
@@ -114,7 +114,7 @@ const { StunServer, TurnServer, VERSION } = require('stutter');</code></pre>
           <span class="code-lang">ts</span>
           <button class="code-copy-btn" type="button">Copy</button>
         </div>
-        <pre><code data-lang="ts">import { StunServer } from 'stutter';
+        <pre><code data-lang="ts">import { StunServer } from '@duhruh/stutter';
 
 const stun = new StunServer({
   host: '0.0.0.0',
@@ -144,7 +144,7 @@ console.log('STUN listening:', addresses);
           <span class="code-lang">ts</span>
           <button class="code-copy-btn" type="button">Copy</button>
         </div>
-        <pre><code data-lang="ts">import { TurnServer } from 'stutter';
+        <pre><code data-lang="ts">import { TurnServer } from '@duhruh/stutter';
 
 const turn = new TurnServer({
   host: '0.0.0.0',

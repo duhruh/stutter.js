@@ -198,7 +198,7 @@
           <span class="code-lang">ts</span>
           <button class="code-copy-btn" type="button">Copy</button>
         </div>
-        <pre><code data-lang="ts">import { TurnServer, createRestCredentialProvider } from 'stutter';
+        <pre><code data-lang="ts">import { TurnServer, createRestCredentialProvider } from '@duhruh/stutter';
 
 const turn = new TurnServer({
   port: 3478,
@@ -330,7 +330,7 @@ export function issueTurnCredentials(userId: string, secret: string, ttlSeconds 
           <button class="code-copy-btn" type="button">Copy</button>
         </div>
         <pre><code data-lang="ts">import fs from 'node:fs';
-import { TurnServer } from 'stutter';
+import { TurnServer } from '@duhruh/stutter';
 
 const turn = new TurnServer({
   host: '0.0.0.0',
